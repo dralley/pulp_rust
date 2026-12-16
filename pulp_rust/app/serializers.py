@@ -102,9 +102,9 @@ class RustDependencySerializer(serializers.ModelSerializer):
         )
 
 
-class RustContentSerializer(core_serializers.SingleArtifactContentSerializer):
+class RustPackageSerializer(core_serializers.SingleArtifactContentSerializer):
     """
-    Serializer for RustContent (Cargo package version).
+    Serializer for RustPackage (Cargo package version).
 
     Represents a single version of a Rust crate as defined in the Cargo registry
     index specification. Includes package metadata, dependencies, and features.
@@ -152,7 +152,7 @@ class RustContentSerializer(core_serializers.SingleArtifactContentSerializer):
     )
 
     def create(self, validated_data):
-        """Create RustContent and related dependencies."""
+        """Create RustPackage and related dependencies."""
         dependencies_data = validated_data.pop("dependencies", [])
         validated_data["canonical_name"] = canonicalize_crate_name(validated_data["name"])
         content = super().create(validated_data)
@@ -164,7 +164,7 @@ class RustContentSerializer(core_serializers.SingleArtifactContentSerializer):
         return content
 
     def update(self, instance, validated_data):
-        """Update RustContent and related dependencies."""
+        """Update RustPackage and related dependencies."""
         dependencies_data = validated_data.pop("dependencies", None)
 
         instance = super().update(instance, validated_data)
@@ -189,7 +189,7 @@ class RustContentSerializer(core_serializers.SingleArtifactContentSerializer):
             "v",
             "rust_version",
         )
-        model = models.RustContent
+        model = models.RustPackage
 
 
 class RustPackageYankSerializer(core_serializers.NoArtifactContentSerializer):
@@ -232,7 +232,7 @@ class RustRepositorySerializer(core_serializers.RepositorySerializer):
     A Serializer for RustRepository.
 
     Add any new fields if defined on RustRepository.
-    Similar to the example above, in RustContentSerializer.
+    Similar to the example above, in RustPackageSerializer.
     Additional validators can be added to the parent validators list
 
     For example::
@@ -252,7 +252,7 @@ class RustDistributionSerializer(core_serializers.DistributionSerializer):
     A Serializer for RustDistribution.
 
     Add any new fields if defined on RustDistribution.
-    Similar to the example above, in RustContentSerializer.
+    Similar to the example above, in RustPackageSerializer.
     Additional validators can be added to the parent validators list
 
     For example::
