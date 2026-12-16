@@ -2,17 +2,17 @@
 
 Pulp Rust uses per-user API tokens for Cargo protocol endpoints (publish, yank, unyank) and
 Pulp's standard RBAC system for controlling access to repositories, remotes, and distributions.
+The examples assume the Pulp CLI is configured for your server and authenticated as the user
+performing each operation.
 
 ## Cargo Token Authentication
 
 ### Creating a Token
 
-Create a token via the Pulp REST API using your Pulp credentials:
+Create a token with the Pulp CLI:
 
 ```bash
-http POST http://<pulp-host>/pulp/api/v3/cargo/tokens/ \
-    -a admin:password \
-    name="my-laptop"
+pulp rust token create --name my-laptop
 ```
 
 The response includes the token value (prefixed with `crg_`). This is shown **once** -- it
@@ -39,12 +39,10 @@ Read-only operations (downloading crates, browsing the index) do not require a t
 
 ### Restricting Index Access
 
-To restrict access to the index, enable `cargo_auth_required` on the distribution:
+To restrict access to the index, require Cargo authentication on the distribution:
 
 ```bash
-http PATCH http://<pulp-host>/pulp/api/v3/distributions/rust/rust/<uuid>/ \
-    -a admin:password \
-    cargo_auth_required:=true
+pulp rust distribution update --distribution my-crates --cargo-auth-required
 ```
 
 Pulp then advertises `auth-required: true` in the index `config.json`, so Cargo sends its
@@ -57,12 +55,11 @@ The download endpoint redirects to the content app, which this setting does not 
 protect the crate files there as well, attach a content redirect guard to the distribution:
 
 ```bash
-http POST http://<pulp-host>/pulp/api/v3/contentguards/core/content_redirect/ \
-    -a admin:password \
-    name=private-crates
-http PATCH http://<pulp-host>/pulp/api/v3/distributions/rust/rust/<uuid>/ \
-    -a admin:password \
-    content_guard=<content-guard-href>
+pulp content-guard redirect create --name private-crates
+pulp rust distribution update \
+    --distribution my-crates \
+    --content-guard core:content_redirect:private-crates \
+    --cargo-auth-required
 ```
 
 The download endpoint then checks the credential, including the distributions and actions a
@@ -76,14 +73,15 @@ content app does not know them.
 ### Scoping a Token
 
 A token can be restricted to a subset of what you are allowed to do, which is useful when
-handing one out to CI. Pass `distributions`, `actions`, or both when creating it:
+handing one out to CI. Pass `--distribution`, `--action`, or both when creating it. Repeat either
+option to add more than one value:
 
 ```bash
-http POST http://<pulp-host>/pulp/api/v3/cargo/tokens/ \
-    -a alice:password \
-    name="ci-publish-only" \
-    distributions:='["/pulp/api/v3/distributions/rust/rust/<uuid>/"]' \
-    actions:='["publish-new", "publish-update"]'
+pulp rust token create \
+    --name ci-publish-only \
+    --distribution my-crates \
+    --action publish-new \
+    --action publish-update
 ```
 
 The available actions follow crates.io: `publish-new` (uploading a crate name the
@@ -111,10 +109,10 @@ place would widen the token instead of narrowing it.
 
 ```bash
 # List your tokens (token values are not shown)
-http GET http://<pulp-host>/pulp/api/v3/cargo/tokens/ -a user:password
+pulp rust token list
 
 # Revoke a token
-http DELETE http://<pulp-host>/pulp/api/v3/cargo/tokens/<token-uuid>/ -a user:password
+pulp rust token destroy --name my-laptop
 ```
 
 Users can only see and revoke their own tokens.
@@ -139,10 +137,10 @@ The user who creates a distribution automatically receives the `owner` role on i
 Grant a user permission to publish to a specific distribution:
 
 ```bash
-http POST http://<pulp-host>/pulp/api/v3/distributions/rust/rust/<uuid>/add_role/ \
-    -a admin:password \
-    role="rust.rustdistribution_publisher" \
-    users:='["alice"]'
+pulp rust distribution role add \
+    --distribution my-crates \
+    --role rust.rustdistribution_publisher \
+    --user alice
 ```
 
 Alice can now publish and yank crates on that distribution using her Cargo token.
@@ -152,8 +150,8 @@ Alice can now publish and yank crates on that distribution using her Cargo token
 | Feature | crates.io | Pulp Rust |
 |---------|-----------|-----------|
 | Access scope | Per-crate ownership | Per-distribution |
-| Owner management | `cargo owner --add` | Pulp REST API role assignment |
-| Token creation | Web UI at crates.io | Pulp REST API |
+| Owner management | `cargo owner --add` | Pulp CLI distribution role assignment |
+| Token creation | Web UI at crates.io | Pulp CLI |
 | Per-crate ownership | Yes (user and team owners) | Not supported (planned) |
 | Token scoping | Scoped to endpoints/crates | Scoped to distributions/actions |
 
